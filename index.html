@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TaskPilot 個人生活與學業助理</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #fbf6f0;
+      --surface: #fffdf9;
+      --surface-2: #f3e8dc;
+      --ink: #4a3525;
+      --muted: #8c6d53;
+      --line: #e4d2be;
+      --accent: #b07d56;
+      --accent-dark: #8c5e3c;
+      --red: #e05a5a;
+      --yellow: #eab308;
+      --green: #22a06b;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: "Fredoka", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", rounded, sans-serif;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: var(--surface);
+      border-bottom: 2px solid var(--line);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .brand {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+
+    .page-indicator {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--line);
+    }
+
+    .dot.active {
+      width: 18px;
+      border-radius: 999px;
+      background: var(--accent);
+    }
+
+    .icon-btn {
+      border: 2px solid var(--line);
+      background: var(--surface-2);
+      color: var(--ink);
+      border-radius: 14px;
+      padding: 6px 11px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .viewport {
+      width: 100vw;
+      overflow: hidden;
+      padding-bottom: 92px;
+    }
+
+    .pages {
+      display: flex;
+      width: 200vw;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .page {
+      width: 100vw;
+      padding: 16px;
+      flex-shrink: 0;
+    }
+
+    .cal-card, .shop-card {
+      background: var(--surface);
+      border: 2px solid var(--line);
+      border-radius: 22px;
+      padding: 14px;
+      box-shadow: 0 4px 12px rgba(140, 94, 60, 0.08);
+    }
+
+    .cal-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .month-label {
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .arrow-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 14px;
+      border: 2px solid var(--line);
+      background: var(--surface-2);
+      color: var(--ink);
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .dow-grid, .days-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+
+    .dow {
+      text-align: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      padding: 4px 0;
+    }
+
+    .day-cell {
+      min-height: 76px;
+      border-radius: 14px;
+      background: var(--bg);
+      border: 1.5px solid var(--line);
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      cursor: pointer;
+    }
+
+    .day-cell.empty {
+      background: transparent;
+      border-color: transparent;
+      cursor: default;
+    }
+
+    .day-cell.today {
+      border: 2px solid var(--accent-dark);
+      background: #fff8ee;
+    }
+
+    .day-num {
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .blocks-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 2px;
+    }
+
+    .color-block {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      display: inline-block;
+      border: 1px solid rgba(74, 53, 37, 0.18);
+    }
+
+    .color-block.red { background: var(--red); }
+    .color-block.yellow { background: var(--yellow); }
+    .color-block.green { background: var(--green); }
+    .color-block.done { opacity: 0.35; }
+
+    .shop-section {
+      background: var(--bg);
+      border: 1.5px solid var(--line);
+      border-radius: 16px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+
+    .shop-section-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0 0 8px 0;
+      color: var(--accent-dark);
+    }
+
+    .shop-item {
+      padding: 9px 6px;
+      border-bottom: 1px dashed var(--line);
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .shop-item:last-child {
+      border-bottom: none;
+    }
+
+    .struck {
+      text-decoration: line-through;
+      text-decoration-thickness: 2px;
+      color: var(--muted);
+      opacity: 0.65;
+    }
+
+    .empty-hint {
+      font-size: 13px;
+      color: var(--muted);
+      padding: 4px 0;
+    }
+
+    .fab-plus {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      width: 60px;
+      height: 60px;
+      border-radius: 22px;
+      border: 2px solid var(--accent-dark);
+      background: var(--accent);
+      color: #fffdf9;
+      font-size: 32px;
+      font-weight: 700;
+      line-height: 1;
+      box-shadow: 0 6px 16px rgba(140, 94, 60, 0.28);
+      cursor: pointer;
+      z-index: 30;
+    }
+
+    .modal-bg {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(74, 53, 37, 0.36);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-bg.show {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 2px solid var(--line);
+      border-radius: 22px;
+      padding: 18px;
+      position: relative;
+      box-shadow: 0 10px 28px rgba(74, 53, 37, 0.18);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .modal-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .close-x {
+      width: 34px;
+      height: 34px;
+      border-radius: 12px;
+      border: 1.5px solid var(--line);
+      background: var(--surface-2);
+      color: var(--ink);
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      margin: 10px 0 4px;
+    }
+
+    input[type="text"], input[type="date"], input[type="time"], input[type="password"], textarea, select {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 12px;
+      border: 1.5px solid var(--line);
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 14px;
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      width: 100%;
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      border: none;
+      background: var(--accent);
+      color: #fffdf9;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-sub {
+      width: 100%;
+      margin-top: 8px;
+      padding: 9px 14px;
+      border-radius: 14px;
+      border: 1.5px solid var(--line);
+      background: var(--surface-2);
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .place-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 8px 0 12px;
+    }
+
+    .place-chip {
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1.5px solid var(--line);
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .place-chip.active {
+      background: var(--accent);
+      color: #fffdf9;
+      border-color: var(--accent-dark);
+    }
+
+    .evt-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 10px;
+      border-radius: 14px;
+      background: var(--bg);
+      border: 1.5px solid var(--line);
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+
+    .status-msg {
+      font-size: 13px;
+      color: var(--accent-dark);
+      margin-top: 8px;
+      min-height: 18px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">TaskPilot</div>
+    <div class="page-indicator">
+      <span class="dot active" id="dot-0"></span>
+      <span id="page-text">月曆（左右滑動切清單）</span>
+      <span class="dot" id="dot-1"></span>
+    </div>
+    <button class="icon-btn" id="open-settings-btn" title="設定">⚙ 設定</button>
+  </header>
+
+  <div class="viewport" id="viewport">
+    <div class="pages" id="pages">
+      <!-- 第一頁：月曆 -->
+      <section class="page" id="page-calendar">
+        <div class="cal-card">
+          <div class="cal-nav">
+            <button class="arrow-btn" id="prev-month-btn">◀</button>
+            <div class="month-label" id="month-label"></div>
+            <button class="arrow-btn" id="next-month-btn">▶</button>
+          </div>
+          <div class="dow-grid" id="dow-grid"></div>
+          <div class="days-grid" id="days-grid"></div>
+        </div>
+      </section>
+
+      <!-- 第二頁：購買清單 -->
+      <section class="page" id="page-shop">
+        <div class="shop-card">
+          <div class="shop-section">
+            <h3 class="shop-section-title">午餐／晚餐</h3>
+            <div id="meal-shop-list"></div>
+          </div>
+          <div class="shop-section">
+            <h3 class="shop-section-title">食材</h3>
+            <div id="veggie-shop-list"></div>
+          </div>
+          <div class="shop-section">
+            <h3 class="shop-section-title">日用品</h3>
+            <div id="daily-shop-list"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- 常駐右下角 + 按鈕 -->
+  <button class="fab-plus" id="fab-plus-btn" title="新增">＋</button>
+
+  <!-- 1. 右下角 + 輸入小視窗 -->
+  <div class="modal-bg" id="input-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title">新增內容</h3>
+        <button class="close-x" data-close="input-modal">✕</button>
+      </div>
+      <label>輸入文字或貼上內容</label>
+      <textarea id="ai-text-input" rows="3"></textarea>
+      <label>上傳截圖或照片</label>
+      <input type="file" id="ai-img-input" accept="image/*" />
+      <button class="btn-primary" id="ai-submit-btn">AI 整理並加入</button>
+      <div class="status-msg" id="ai-status"></div>
+
+      <hr style="border:none;border-top:1.5px solid var(--line);margin:14px 0;" />
+      <label>或手動加到行事曆</label>
+      <input type="text" id="quick-evt-title" placeholder="行程名稱" />
+      <input type="date" id="quick-evt-date" />
+      <select id="quick-evt-color">
+        <option value="red">紅色</option>
+        <option value="yellow" selected>黃色</option>
+        <option value="green">綠色</option>
+      </select>
+      <button class="btn-sub" id="quick-evt-btn">加入月曆</button>
+
+      <label>或手動加到購買清單</label>
+      <input type="text" id="quick-shop-name" placeholder="品項名稱" />
+      <select id="quick-shop-cat">
+        <option value="食材">食材</option>
+        <option value="日用品">日用品</option>
+        <option value="午餐晚餐">午餐／晚餐</option>
+      </select>
+      <button class="btn-sub" id="quick-shop-btn">加入購買清單</button>
+    </div>
+  </div>
+
+  <!-- 2. 點擊月曆日期／色塊小視窗 -->
+  <div class="modal-bg" id="day-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title" id="day-modal-title"></h3>
+        <button class="close-x" data-close="day-modal">✕</button>
+      </div>
+      <div id="day-events-list"></div>
+    </div>
+  </div>
+
+  <!-- 3. 午餐／晚餐提醒小視窗（下課前 1 小時觸發） -->
+  <div class="modal-bg" id="meal-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title" id="meal-modal-title">要買午餐/晚餐喔！</h3>
+        <button class="close-x" data-close="meal-modal">✕</button>
+      </div>
+      <div id="meal-step-1">
+        <label>選擇常吃店家</label>
+        <div class="place-list" id="meal-places-chips"></div>
+        <label>不想吃這些？自己輸入店家</label>
+        <input type="text" id="meal-custom-place" placeholder="輸入店家名稱" />
+        <button class="btn-primary" id="meal-next-btn">下一步：選好店家</button>
+      </div>
+      <div id="meal-step-2" style="display:none;">
+        <p id="meal-chosen-place-label" style="font-weight:700;margin:4px 0 8px;"></p>
+        <label>要吃那家的什麼？</label>
+        <input type="text" id="meal-item-input" placeholder="輸入想吃的品項" />
+        <button class="btn-primary" id="meal-confirm-btn">確認並記錄到購買清單</button>
+        <button class="btn-sub" id="meal-back-btn">重選店家</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. 行程倒數提醒小視窗 -->
+  <div class="modal-bg" id="deadline-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title">行程提醒</h3>
+        <button class="close-x" id="deadline-close-x">✕</button>
+      </div>
+      <div id="deadline-modal-body" style="font-size:15px;line-height:1.7;"></div>
+    </div>
+  </div>
+
+  <!-- 5. 買菜提醒小視窗 -->
+  <div class="modal-bg" id="veggie-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title">買菜提醒</h3>
+        <button class="close-x" data-close="veggie-modal">✕</button>
+      </div>
+      <div id="veggie-modal-body" style="font-size:15px;line-height:1.6;"></div>
+      <div id="veggie-modal-actions" style="margin-top:12px;"></div>
+    </div>
+  </div>
+
+  <!-- 6. 右上角設定小視窗 -->
+  <div class="modal-bg" id="settings-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title">設定</h3>
+        <button class="close-x" data-close="settings-modal">✕</button>
+      </div>
+
+      <label>Gemini API Key</label>
+      <input type="password" id="cfg-api-key" placeholder="輸入 Gemini API Key" />
+
+      <label>目前模式</label>
+      <select id="cfg-mode">
+        <option value="semester">學期模式</option>
+        <option value="winter">寒假模式</option>
+        <option value="work_or_new_term">工作／新課表模式</option>
+      </select>
+
+      <label>作息／工作／課表備註</label>
+      <textarea id="cfg-routine" rows="2"></textarea>
+
+      <hr style="border:none;border-top:1.5px solid var(--line);margin:14px 0;" />
+      <label>新增課表（系統會在「下課前 1 小時」提醒吃飯）</label>
+      <div class="row-2">
+        <select id="cls-dow">
+          <option value="1">週一</option>
+          <option value="2">週二</option>
+          <option value="3">週三</option>
+          <option value="4">週四</option>
+          <option value="5">週五</option>
+          <option value="6">週六</option>
+          <option value="0">週日</option>
+        </select>
+        <input type="text" id="cls-name" placeholder="課程名稱" />
+      </div>
+      <div class="row-2">
+        <div>
+          <label style="margin-top:2px;">上課時間</label>
+          <input type="time" id="cls-start" />
+        </div>
+        <div>
+          <label style="margin-top:2px;">下課時間</label>
+          <input type="time" id="cls-end" />
+        </div>
+      </div>
+      <label>下課前 1 小時提醒</label>
+      <select id="cls-meal-type">
+        <option value="午餐">提醒買午餐</option>
+        <option value="晚餐">提醒買晚餐</option>
+        <option value="none">不提醒吃飯</option>
+      </select>
+      <button class="btn-sub" id="add-class-btn">＋ 加入課表</button>
+      <div id="class-list-box" style="margin-top:8px;"></div>
+
+      <hr style="border:none;border-top:1.5px solid var(--line);margin:14px 0;" />
+      <label>中午店家（逗號分隔）</label>
+      <input type="text" id="cfg-lunch-shops" />
+      <label>晚餐店家（逗號分隔）</label>
+      <input type="text" id="cfg-dinner-shops" />
+
+      <button class="btn-primary" id="cfg-save-btn">儲存設定</button>
+      <button class="btn-sub" id="cfg-export-btn">匯出 JSON 備份</button>
+      <label>匯入 JSON 備份</label>
+      <input type="file" id="cfg-import-file" accept=".json" />
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "taskpilot_kept_shops_v1";
+    const DOW_NAMES = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];
+
+    const DEFAULT_DATA = {
+      apiKey: "",
+      viewYear: new Date().getFullYear(),
+      viewMonth: new Date().getMonth(),
+      mode: "semester",
+      routineNote: "",
+      timetable: [],
+      lunchShops: ["菊肉圓", "汶傳統米食", "製飯糰", "蚵嗲", "奶酥森林", "全家", "711"],
+      dinnerShops: ["粵煌燒鴨", "龍霸", "雅竹", "麻奶燙", "滷味", "86"],
+      events: [],
+      shopItems: [],
+      seenDeadlines: {},
+      seenMeals: {},
+      veggiePrompted: {}
+    };
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? { ...DEFAULT_DATA, ...JSON.parse(raw) } : structuredClone(DEFAULT_DATA);
+      } catch {
+        return structuredClone(DEFAULT_DATA);
+      }
+    }
+
+    let data = loadData();
+    let currentPage = 0;
+    let selectedMealType = "午餐";
+    let chosenMealShop = "";
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+
+    function fmtDate(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function timeToMins(hhmm) {
+      if (!hhmm || !hhmm.includes(":")) return null;
+      const [h, m] = hhmm.split(":").map(Number);
+      return h * 60 + m;
+    }
+
+    function daysDiff(dateStr) {
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const [y, m, d] = dateStr.split("-").map(Number);
+      const target = new Date(y, m - 1, d);
+      return Math.round((target - today) / 86400000);
+    }
+
+    function setPage(idx) {
+      currentPage = Math.max(0, Math.min(1, idx));
+      document.getElementById("pages").style.transform = `translateX(-${currentPage * 100}vw)`;
+      document.getElementById("dot-0").classList.toggle("active", currentPage === 0);
+      document.getElementById("dot-1").classList.toggle("active", currentPage === 1);
+      document.getElementById("page-text").textContent = currentPage === 0 ? "月曆" : "購買清單";
+    }
+
+    let touchStartX = 0;
+    let touchStartY = 0;
+    const vp = document.getElementById("viewport");
+    vp.addEventListener("touchstart", e => {
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+    vp.addEventListener("touchend", e => {
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        if (dx < 0 && currentPage === 0) setPage(1);
+        else if (dx > 0 && currentPage === 1) setPage(0);
+      }
+    }, { passive: true });
+
+    function openModal(id) {
+      document.getElementById(id).classList.add("show");
+    }
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("show");
+    }
+    document.querySelectorAll(".close-x").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (btn.dataset.close) closeModal(btn.dataset.close);
+      });
+    });
+    document.querySelectorAll(".modal-bg").forEach(bg => {
+      bg.addEventListener("click", e => {
+        if (e.target === bg) bg.classList.remove("show");
+      });
+    });
+
+    function renderCalendar() {
+      const y = data.viewYear;
+      const m = data.viewMonth;
+      document.getElementById("month-label").textContent = `${y} 年 ${m + 1} 月`;
+
+      document.getElementById("dow-grid").innerHTML = ["日", "一", "二", "三", "四", "五", "六"]
+        .map(d => `<div class="dow">${d}</div>`).join("");
+
+      const daysGrid = document.getElementById("days-grid");
+      daysGrid.innerHTML = "";
+
+      const firstDow = new Date(y, m, 1).getDay();
+      const totalDays = new Date(y, m + 1, 0).getDate();
+      const todayStr = fmtDate(new Date());
+
+      for (let i = 0; i < firstDow; i++) {
+        const empty = document.createElement("div");
+        empty.className = "day-cell empty";
+        daysGrid.appendChild(empty);
+      }
+
+      for (let day = 1; day <= totalDays; day++) {
+        const dateStr = `${y}-${String(m + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+        const cell = document.createElement("div");
+        cell.className = "day-cell" + (dateStr === todayStr ? " today" : "");
+
+        const dayEvents = data.events.filter(ev => ev.date === dateStr);
+        const blocksHtml = dayEvents.map(ev => {
+          const c = ["red", "yellow", "green"].includes(ev.color) ? ev.color : "yellow";
+          return `<span class="color-block ${c} ${ev.completed ? "done" : ""}"></span>`;
+        }).join("");
+
+        cell.innerHTML = `<div class="day-num">${day}</div><div class="blocks-wrap">${blocksHtml}</div>`;
+        cell.addEventListener("click", () => openDayModal(dateStr, dayEvents));
+        daysGrid.appendChild(cell);
+      }
+    }
+
+    function openDayModal(dateStr, dayEvents) {
+      document.getElementById("day-modal-title").textContent = `${dateStr} 行程`;
+      const box = document.getElementById("day-events-list");
+      if (!dayEvents.length) {
+        box.innerHTML = `<div class="empty-hint">這天沒有行程</div>`;
+      } else {
+        box.innerHTML = "";
+        dayEvents.forEach(ev => {
+          const row = document.createElement("div");
+          row.className = "evt-row";
+          const titleSpan = document.createElement("span");
+          titleSpan.textContent = `${ev.time ? ev.time + " " : ""}${ev.title}`;
+          if (ev.completed) titleSpan.classList.add("struck");
+
+          const doneBtn = document.createElement("button");
+          doneBtn.className = "icon-btn";
+          doneBtn.textContent = ev.completed ? "取消完成" : "已完成";
+          doneBtn.onclick = () => {
+            ev.completed = !ev.completed;
+            saveData();
+            renderCalendar();
+            openDayModal(dateStr, data.events.filter(e => e.date === dateStr));
+          };
+
+          row.appendChild(titleSpan);
+          row.appendChild(doneBtn);
+          box.appendChild(row);
+        });
+      }
+      openModal("day-modal");
+    }
+
+    document.getElementById("prev-month-btn").onclick = () => {
+      data.viewMonth--;
+      if (data.viewMonth < 0) { data.viewMonth = 11; data.viewYear--; }
+      saveData();
+      renderCalendar();
+    };
+
+    document.getElementById("next-month-btn").onclick = () => {
+      data.viewMonth++;
+      if (data.viewMonth > 11) { data.viewMonth = 0; data.viewYear++; }
+      saveData();
+      renderCalendar();
+    };
+
+    function renderShop() {
+      const groups = [
+        { items: data.shopItems.filter(i => i.category === "午餐晚餐"), elId: "meal-shop-list", empty: "尚未加入午餐／晚餐" },
+        { items: data.shopItems.filter(i => i.category === "食材"), elId: "veggie-shop-list", empty: "尚未加入食材" },
+        { items: data.shopItems.filter(i => i.category === "日用品"), elId: "daily-shop-list", empty: "尚未加入日用品" }
+      ];
+
+      groups.forEach(g => {
+        const container = document.getElementById(g.elId);
+        container.innerHTML = "";
+        if (!g.items.length) {
+          container.innerHTML = `<div class="empty-hint">${g.empty}</div>`;
+          return;
+        }
+        g.items.forEach(item => {
+          const div = document.createElement("div");
+          div.className = "shop-item" + (item.bought ? " struck" : "");
+          div.textContent = item.name;
+          div.onclick = () => {
+            item.bought = !item.bought;
+            saveData();
+            renderShop();
+          };
+          container.appendChild(div);
+        });
+      });
+    }
+
+    function openMealModal(mealType, courseName) {
+      selectedMealType = mealType;
+      chosenMealShop = "";
+      document.getElementById("meal-modal-title").textContent = courseName
+        ? `要買${mealType}喔！（${courseName}下課前 1 小時）`
+        : `要買${mealType}喔！`;
+      document.getElementById("meal-step-1").style.display = "block";
+      document.getElementById("meal-step-2").style.display = "none";
+      document.getElementById("meal-custom-place").value = "";
+      document.getElementById("meal-item-input").value = "";
+
+      const list = mealType === "午餐" ? data.lunchShops : data.dinnerShops;
+      const chipsEl = document.getElementById("meal-places-chips");
+      chipsEl.innerHTML = "";
+      if (!list.length) {
+        chipsEl.innerHTML = `<div class="empty-hint">尚未設定常吃店家，可直接在下方輸入店家</div>`;
+      } else {
+        list.forEach(shopName => {
+          const chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = "place-chip";
+          chip.textContent = shopName;
+          chip.onclick = () => {
+            chipsEl.querySelectorAll(".place-chip").forEach(c => c.classList.remove("active"));
+            chip.classList.add("active");
+            document.getElementById("meal-custom-place").value = "";
+            chosenMealShop = shopName;
+          };
+          chipsEl.appendChild(chip);
+        });
+      }
+
+      openModal("meal-modal");
+    }
+
+    document.getElementById("meal-next-btn").onclick = () => {
+      const custom = document.getElementById("meal-custom-place").value.trim();
+      const shop = custom || chosenMealShop;
+      if (!shop) return;
+      chosenMealShop = shop;
+      document.getElementById("meal-chosen-place-label").textContent = `已選店家：${chosenMealShop}`;
+      document.getElementById("meal-step-1").style.display = "none";
+      document.getElementById("meal-step-2").style.display = "block";
+    };
+
+    document.getElementById("meal-back-btn").onclick = () => {
+      document.getElementById("meal-step-2").style.display = "none";
+      document.getElementById("meal-step-1").style.display = "block";
+    };
+
+    document.getElementById("meal-confirm-btn").onclick = () => {
+      const dish = document.getElementById("meal-item-input").value.trim();
+      if (!chosenMealShop || !dish) return;
+      data.shopItems.unshift({
+        id: "m_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        name: `${selectedMealType}: ${chosenMealShop} - ${dish}`,
+        category: "午餐晚餐",
+        bought: false
+      });
+      saveData();
+      renderShop();
+      closeModal("meal-modal");
+      setPage(1);
+    };
+
+    function checkVeggieReminder(todayStr, dow, mins) {
+      if (data.mode !== "semester") return false;
+      const unboughtVeggies = data.shopItems.filter(i => i.category === "食材" && !i.bought);
+
+      if (dow === 4 && mins >= 6 * 60 && mins < 12 * 60) {
+        const key = `${todayStr}_thu`;
+        if (!data.veggiePrompted[key]) {
+          data.veggiePrompted[key] = true;
+          saveData();
+          document.getElementById("veggie-modal-body").textContent = "要買菜嗎？";
+          document.getElementById("veggie-modal-actions").innerHTML = `
+            <button class="btn-primary" id="thu-buy-yes">要（整理好購買清單）</button>
+            <button class="btn-sub" id="thu-buy-no">先不要</button>
+          `;
+          openModal("veggie-modal");
+          document.getElementById("thu-buy-yes").onclick = () => {
+            data.veggiePrompted[`${todayStr}_thu_bought`] = true;
+            saveData();
+            closeModal("veggie-modal");
+            setPage(1);
+          };
+          document.getElementById("thu-buy-no").onclick = () => {
+            data.veggiePrompted[`${todayStr}_thu_skipped`] = true;
+            saveData();
+            closeModal("veggie-modal");
+          };
+          return true;
+        }
+      }
+
+      if (dow === 5 && mins >= 6 * 60 && mins < 12 * 60) {
+        const key = `${todayStr}_fri`;
+        if (!data.veggiePrompted[key]) {
+          data.veggiePrompted[key] = true;
+          saveData();
+          const d = new Date();
+          d.setDate(d.getDate() - 1);
+          const thuStr = fmtDate(d);
+          const didBuyThu = !!data.veggiePrompted[`${thuStr}_thu_bought`];
+
+          if (didBuyThu && unboughtVeggies.length > 0) {
+            document.getElementById("veggie-modal-body").textContent = "昨天還有食材沒買完，今天要繼續買菜嗎？";
+            document.getElementById("veggie-modal-actions").innerHTML = `
+              <button class="btn-primary" id="fri-continue-yes">要（查看購買清單）</button>
+              <button class="btn-sub" id="fri-continue-no">不用</button>
+            `;
+            openModal("veggie-modal");
+            document.getElementById("fri-continue-yes").onclick = () => {
+              closeModal("veggie-modal");
+              setPage(1);
+            };
+            document.getElementById("fri-continue-no").onclick = () => closeModal("veggie-modal");
+          } else {
+            document.getElementById("veggie-modal-body").textContent = "今天要去買菜喔";
+            document.getElementById("veggie-modal-actions").innerHTML = `
+              <button class="btn-primary" id="fri-go-shop">前往購買清單</button>
+            `;
+            openModal("veggie-modal");
+            document.getElementById("fri-go-shop").onclick = () => {
+              closeModal("veggie-modal");
+              setPage(1);
+            };
+          }
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function checkAllReminders() {
+      const now = new Date();
+      const todayStr = fmtDate(now);
+      const dow = now.getDay();
+      const mins = now.getHours() * 60 + now.getMinutes();
+
+      const dueEvents = data.events.filter(ev => {
+        if (ev.completed) return false;
+        const diff = daysDiff(ev.date);
+        if (![5, 3, 1].includes(diff)) return false;
+        return !data.seenDeadlines[`${ev.id}_${todayStr}_${diff}`];
+      });
+
+      if (dueEvents.length) {
+        document.getElementById("deadline-modal-body").innerHTML = dueEvents.map(ev => {
+          const diff = daysDiff(ev.date);
+          return `<div style="margin-bottom:10px;">
+            <div><strong>【倒數 ${diff} 天】${ev.title}</strong></div>
+            <div>Deadline：${ev.date}${ev.time ? " " + ev.time : ""}</div>
+          </div>`;
+        }).join("");
+        openModal("deadline-modal");
+        document.getElementById("deadline-close-x").onclick = () => {
+          dueEvents.forEach(ev => {
+            const diff = daysDiff(ev.date);
+            data.seenDeadlines[`${ev.id}_${todayStr}_${diff}`] = true;
+          });
+          saveData();
+          closeModal("deadline-modal");
+        };
+        return;
+      }
+
+      if (data.mode === "semester" && data.timetable.length > 0) {
+        const todayClasses = data.timetable.filter(c => Number(c.dow) === dow && c.mealType !== "none");
+        for (const cls of todayClasses) {
+          const endMins = timeToMins(cls.end);
+          if (endMins === null) continue;
+          const remindStart = endMins - 60;
+          const seenKey = `${cls.id}_${todayStr}`;
+          if (mins >= remindStart && mins <= endMins && !data.seenMeals[seenKey]) {
+            data.seenMeals[seenKey] = true;
+            saveData();
+            openMealModal(cls.mealType, cls.name);
+            return;
+          }
+        }
+      }
+
+      if (dow === 0 || dow === 6) return;
+      checkVeggieReminder(todayStr, dow, mins);
+    }
+
+    document.getElementById("fab-plus-btn").onclick = () => {
+      document.getElementById("ai-status").textContent = "";
+      if (!document.getElementById("quick-evt-date").value) {
+        document.getElementById("quick-evt-date").value = fmtDate(new Date());
+      }
+      openModal("input-modal");
+    };
+
+    document.getElementById("quick-evt-btn").onclick = () => {
+      const title = document.getElementById("quick-evt-title").value.trim();
+      const date = document.getElementById("quick-evt-date").value;
+      const color = document.getElementById("quick-evt-color").value;
+      if (!title || !date) return;
+      data.events.push({
+        id: "e_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        title, date, time: "", color, completed: false
+      });
+      document.getElementById("quick-evt-title").value = "";
+      saveData();
+      renderCalendar();
+      closeModal("input-modal");
+      checkAllReminders();
+    };
+
+    document.getElementById("quick-shop-btn").onclick = () => {
+      const name = document.getElementById("quick-shop-name").value.trim();
+      const category = document.getElementById("quick-shop-cat").value;
+      if (!name) return;
+      data.shopItems.push({
+        id: "s_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        name, category, bought: false
+      });
+      document.getElementById("quick-shop-name").value = "";
+      saveData();
+      renderShop();
+      closeModal("input-modal");
+    };
+
+    function toBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(",")[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    document.getElementById("ai-submit-btn").onclick = async () => {
+      const text = document.getElementById("ai-text-input").value.trim();
+      const file = document.getElementById("ai-img-input").files[0];
+      const status = document.getElementById("ai-status");
+
+      if (!data.apiKey) {
+        status.textContent = "請先到右上角「⚙ 設定」輸入 Gemini API Key";
+        return;
+      }
+      if (!text && !file) {
+        status.textContent = "請輸入文字或選擇照片／截圖";
+        return;
+      }
+
+      status.textContent = "整理中...";
+      const todayStr = fmtDate(new Date());
+      const prompt = `今天是 ${todayStr}。請解析輸入內容，只回傳合法 JSON：
+{
+  "events": [{"title": "...", "date": "YYYY-MM-DD", "time": "", "color": "red|yellow|green"}],
+  "shopItems": [{"name": "...", "category": "食材|日用品|午餐晚餐"}]
+}`;
+
+      const parts = [{ text: prompt }, ...(text ? [{ text }] : [])];
+      if (file) {
+        const b64 = await toBase64(file);
+        parts.push({ inline_data: { mime_type: file.type, data: b64 } });
+      }
+
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(data.apiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts }],
+              generationConfig: { responseMimeType: "application/json" }
+            })
+          }
+        );
+        const json = await res.json();
+        const parsed = JSON.parse(json?.candidates?.[0]?.content?.parts?.[0]?.text || "{}");
+
+        (parsed.events || []).forEach(ev => {
+          if (ev.title && ev.date) {
+            data.events.push({
+              id: "e_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+              title: ev.title,
+              date: ev.date,
+              time: ev.time || "",
+              color: ["red", "yellow", "green"].includes(ev.color) ? ev.color : "yellow",
+              completed: false
+            });
+          }
+        });
+
+        (parsed.shopItems || []).forEach(it => {
+          if (it.name) {
+            data.shopItems.push({
+              id: "s_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+              name: it.name,
+              category: ["食材", "日用品", "午餐晚餐"].includes(it.category) ? it.category : "日用品",
+              bought: false
+            });
+          }
+        });
+
+        saveData();
+        renderCalendar();
+        renderShop();
+        document.getElementById("ai-text-input").value = "";
+        document.getElementById("ai-img-input").value = "";
+        status.textContent = "已加入！";
+        checkAllReminders();
+      } catch (err) {
+        status.textContent = "處理失敗：" + err.message;
+      }
+    };
+
+    function renderTimetableInSettings() {
+      const box = document.getElementById("class-list-box");
+      if (!data.timetable.length) {
+        box.innerHTML = `<div class="empty-hint">目前尚未輸入課表</div>`;
+        return;
+      }
+      box.innerHTML = "";
+      data.timetable.forEach(cls => {
+        const row = document.createElement("div");
+        row.className = "evt-row";
+        const mealLabel = cls.mealType === "none" ? "不提醒" : `下課前1小時提醒${cls.mealType}`;
+        row.innerHTML = `<span><strong>${DOW_NAMES[cls.dow]}</strong> ${cls.start}~${cls.end} ${cls.name}（${mealLabel}）</span>`;
+        const delBtn = document.createElement("button");
+        delBtn.className = "icon-btn";
+        delBtn.textContent = "刪除";
+        delBtn.onclick = () => {
+          data.timetable = data.timetable.filter(c => c.id !== cls.id);
+          saveData();
+          renderTimetableInSettings();
+        };
+        row.appendChild(delBtn);
+        box.appendChild(row);
+      });
+    }
+
+    document.getElementById("add-class-btn").onclick = () => {
+      const dow = Number(document.getElementById("cls-dow").value);
+      const name = document.getElementById("cls-name").value.trim() || "課程";
+      const start = document.getElementById("cls-start").value;
+      const end = document.getElementById("cls-end").value;
+      const mealType = document.getElementById("cls-meal-type").value;
+      if (!start || !end) return;
+
+      data.timetable.push({
+        id: "cls_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        dow, name, start, end, mealType
+      });
+      document.getElementById("cls-name").value = "";
+      saveData();
+      renderTimetableInSettings();
+    };
+
+    document.getElementById("open-settings-btn").onclick = () => {
+      document.getElementById("cfg-api-key").value = data.apiKey || "";
+      document.getElementById("cfg-mode").value = data.mode || "semester";
+      document.getElementById("cfg-routine").value = data.routineNote || "";
+      document.getElementById("cfg-lunch-shops").value = data.lunchShops.join(", ");
+      document.getElementById("cfg-dinner-shops").value = data.dinnerShops.join(", ");
+      renderTimetableInSettings();
+      openModal("settings-modal");
+    };
+
+    document.getElementById("cfg-save-btn").onclick = () => {
+      data.apiKey = document.getElementById("cfg-api-key").value.trim();
+      data.mode = document.getElementById("cfg-mode").value;
+      data.routineNote = document.getElementById("cfg-routine").value;
+      data.lunchShops = document.getElementById("cfg-lunch-shops").value
+        .split(/[,，]/).map(s => s.trim()).filter(Boolean);
+      data.dinnerShops = document.getElementById("cfg-dinner-shops").value
+        .split(/[,，]/).map(s => s.trim()).filter(Boolean);
+      saveData();
+      closeModal("settings-modal");
+      checkAllReminders();
+    };
+
+    document.getElementById("cfg-export-btn").onclick = () => {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "taskpilot-data.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    document.getElementById("cfg-import-file").onchange = async e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const imported = JSON.parse(await file.text());
+      data = { ...DEFAULT_DATA, ...imported };
+      saveData();
+      renderCalendar();
+      renderShop();
+      closeModal("settings-modal");
+      checkAllReminders();
+    };
+
+    renderCalendar();
+    renderShop();
+    checkAllReminders();
+    setInterval(checkAllReminders, 60000);
+  </script>
+</body>
+</html>
