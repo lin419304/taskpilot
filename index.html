@@ -106,6 +106,19 @@
       white-space: nowrap;
     }
 
+    .btn-del-sm {
+      border: 1.5px solid #e7b5b5;
+      background: #fdf0f0;
+      color: #b83b3b;
+      border-radius: 10px;
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
     .viewport {
       width: 100vw;
       overflow: hidden;
@@ -234,16 +247,25 @@
     }
 
     .shop-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
       padding: 9px 6px;
       border-bottom: 1px dashed var(--line);
       font-size: 15px;
       font-weight: 500;
-      cursor: pointer;
       user-select: none;
     }
 
     .shop-item:last-child {
       border-bottom: none;
+    }
+
+    .shop-item-text {
+      flex: 1;
+      cursor: pointer;
+      word-break: break-word;
     }
 
     .struck {
@@ -382,6 +404,19 @@
       cursor: pointer;
     }
 
+    .btn-danger {
+      width: 100%;
+      margin-top: 12px;
+      padding: 9px 14px;
+      border-radius: 14px;
+      border: 1.5px solid #e2a2a2;
+      background: #fbe9e9;
+      color: #b83232;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
     .place-list {
       display: flex;
       flex-wrap: wrap;
@@ -417,6 +452,13 @@
       border: 1.5px solid var(--line);
       margin-bottom: 8px;
       font-size: 13px;
+    }
+
+    .evt-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
     }
 
     .status-msg {
@@ -590,15 +632,14 @@
       <label>目前模式</label>
       <select id="cfg-mode">
         <option value="semester">學期模式</option>
-        <option value="winter">寒假模式</option>
-        <option value="work_or_new_term">工作／新課表模式</option>
+        <option value="vacation">假期模式</option>
       </select>
 
-      <label>作息／工作／課表備註</label>
+      <label>作息／課表備註</label>
       <textarea id="cfg-routine" rows="2"></textarea>
 
       <hr style="border:none;border-top:1.5px solid var(--line);margin:14px 0;" />
-      <label>新增課表（系統會在「下課前 1 小時」提醒吃飯）</label>
+      <label>新增課表（僅學期模式會在「下課前 1 小時」提醒吃飯）</label>
       <div class="row-2">
         <select id="cls-dow">
           <option value="1">週一</option>
@@ -640,6 +681,9 @@
       <button class="btn-sub" id="cfg-export-btn">匯出 JSON 備份</button>
       <label>匯入 JSON 備份</label>
       <input type="file" id="cfg-import-file" accept=".json" />
+
+      <hr style="border:none;border-top:1.5px solid var(--line);margin:14px 0;" />
+      <button class="btn-danger" id="cfg-clear-all-btn">清空所有資料</button>
     </div>
   </div>
 
@@ -664,10 +708,17 @@
       veggiePrompted: {}
     };
 
+    function normalizeMode(m) {
+      return m === "semester" ? "semester" : "vacation";
+    }
+
     function loadData() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        return raw ? { ...DEFAULT_DATA, ...JSON.parse(raw) } : structuredClone(DEFAULT_DATA);
+        if (!raw) return structuredClone(DEFAULT_DATA);
+        const merged = { ...DEFAULT_DATA, ...JSON.parse(raw) };
+        merged.mode = normalizeMode(merged.mode);
+        return merged;
       } catch {
         return structuredClone(DEFAULT_DATA);
       }
@@ -823,8 +874,13 @@
           const row = document.createElement("div");
           row.className = "evt-row";
           const titleSpan = document.createElement("span");
+          titleSpan.style.flex = "1";
+          titleSpan.style.wordBreak = "break-word";
           titleSpan.textContent = `${ev.time ? ev.time + " " : ""}${ev.title}`;
           if (ev.completed) titleSpan.classList.add("struck");
+
+          const actions = document.createElement("div");
+          actions.className = "evt-actions";
 
           const doneBtn = document.createElement("button");
           doneBtn.className = "icon-btn";
@@ -836,8 +892,20 @@
             openDayModal(dateStr, data.events.filter(e => e.date === dateStr));
           };
 
+          const delBtn = document.createElement("button");
+          delBtn.className = "btn-del-sm";
+          delBtn.textContent = "刪除";
+          delBtn.onclick = () => {
+            data.events = data.events.filter(e => e.id !== ev.id);
+            saveData();
+            renderCalendar();
+            openDayModal(dateStr, data.events.filter(e => e.date === dateStr));
+          };
+
+          actions.appendChild(doneBtn);
+          actions.appendChild(delBtn);
           row.appendChild(titleSpan);
-          row.appendChild(doneBtn);
+          row.appendChild(actions);
           box.appendChild(row);
         });
       }
@@ -874,13 +942,29 @@
         }
         g.items.forEach(item => {
           const div = document.createElement("div");
-          div.className = "shop-item" + (item.bought ? " struck" : "");
-          div.textContent = item.name;
-          div.onclick = () => {
+          div.className = "shop-item";
+
+          const textSpan = document.createElement("span");
+          textSpan.className = "shop-item-text" + (item.bought ? " struck" : "");
+          textSpan.textContent = item.name;
+          textSpan.onclick = () => {
             item.bought = !item.bought;
             saveData();
             renderShop();
           };
+
+          const delBtn = document.createElement("button");
+          delBtn.className = "btn-del-sm";
+          delBtn.textContent = "刪除";
+          delBtn.onclick = e => {
+            e.stopPropagation();
+            data.shopItems = data.shopItems.filter(s => s.id !== item.id);
+            saveData();
+            renderShop();
+          };
+
+          div.appendChild(textSpan);
+          div.appendChild(delBtn);
           container.appendChild(div);
         });
       });
@@ -1028,6 +1112,7 @@
       const dow = now.getDay();
       const mins = now.getHours() * 60 + now.getMinutes();
 
+      // 1. 行程倒數提醒（學期模式與假期模式皆適用）
       const dueEvents = data.events.filter(ev => {
         if (ev.completed) return false;
         const diff = daysDiff(ev.date);
@@ -1055,7 +1140,11 @@
         return;
       }
 
-      if (data.mode === "semester" && data.timetable.length > 0) {
+      // 假期模式僅根據行程提醒，不觸發下課買飯與買菜提醒
+      if (data.mode !== "semester") return;
+
+      // 2. 學期模式：下課前 1 小時買午／晚餐提醒
+      if (data.timetable.length > 0) {
         const todayClasses = data.timetable.filter(c => Number(c.dow) === dow && c.mealType !== "none");
         for (const cls of todayClasses) {
           const endMins = timeToMins(cls.end);
@@ -1071,6 +1160,7 @@
         }
       }
 
+      // 3. 學期模式：買菜提醒（僅平日）
       if (dow === 0 || dow === 6) return;
       checkVeggieReminder(todayStr, dow, mins);
     }
@@ -1196,7 +1286,9 @@
   "events": [{"title": "事件名稱", "date": "YYYY-MM-DD", "time": "HH:MM", "color": "red|yellow|green"}],
   "shopItems": [{"name": "物品名稱", "category": "食材|日用品|午餐晚餐"}]
 }
-重要規則：若使用者有手動輸入文字，該文字通常是使用者指定的名稱或備註，務必將使用者輸入的文字作為 event 的 title（或與圖片資訊結合寫入 title），不可忽略使用者輸入的文字。`;
+重要規則：
+1. 若同時出現「開始」與「到期／截止／期限／Deadline／結束」日期，行程的 date 與 time 必須以「到期／截止／期限／Deadline」為主，不要誤抓「開始」日期。
+2. 若使用者有手動輸入文字，該文字通常是使用者指定的名稱或備註，務必將使用者輸入的文字作為 event 的 title（或與圖片資訊結合寫入 title），不可忽略使用者輸入的文字。`;
 
       try {
         const rawText = await callGroqChat(data.apiKey, data.groqModel, prompt, text, file);
@@ -1273,7 +1365,7 @@
         const mealLabel = cls.mealType === "none" ? "不提醒" : `下課前1小時提醒${cls.mealType}`;
         row.innerHTML = `<span><strong>${DOW_NAMES[cls.dow]}</strong> ${cls.start}~${cls.end} ${cls.name}（${mealLabel}）</span>`;
         const delBtn = document.createElement("button");
-        delBtn.className = "icon-btn";
+        delBtn.className = "btn-del-sm";
         delBtn.textContent = "刪除";
         delBtn.onclick = () => {
           data.timetable = data.timetable.filter(c => c.id !== cls.id);
@@ -1305,7 +1397,7 @@
     document.getElementById("open-settings-btn").onclick = () => {
       document.getElementById("cfg-api-key").value = data.apiKey || "";
       document.getElementById("cfg-groq-model").value = data.groqModel || "";
-      document.getElementById("cfg-mode").value = data.mode || "semester";
+      document.getElementById("cfg-mode").value = normalizeMode(data.mode);
       document.getElementById("cfg-routine").value = data.routineNote || "";
       document.getElementById("cfg-lunch-shops").value = data.lunchShops.join(", ");
       document.getElementById("cfg-dinner-shops").value = data.dinnerShops.join(", ");
@@ -1316,7 +1408,7 @@
     document.getElementById("cfg-save-btn").onclick = () => {
       data.apiKey = document.getElementById("cfg-api-key").value.trim();
       data.groqModel = document.getElementById("cfg-groq-model").value.trim();
-      data.mode = document.getElementById("cfg-mode").value;
+      data.mode = normalizeMode(document.getElementById("cfg-mode").value);
       data.routineNote = document.getElementById("cfg-routine").value;
       data.lunchShops = document.getElementById("cfg-lunch-shops").value
         .split(/[,，]/).map(s => s.trim()).filter(Boolean);
@@ -1342,11 +1434,24 @@
       if (!file) return;
       const imported = JSON.parse(await file.text());
       data = { ...DEFAULT_DATA, ...imported };
+      data.mode = normalizeMode(data.mode);
       saveData();
       renderCalendar();
       renderShop();
       closeModal("settings-modal");
       checkAllReminders();
+    };
+
+    document.getElementById("cfg-clear-all-btn").onclick = () => {
+      if (!confirm("確定要清空所有資料嗎？（包含行程、購買清單、課表與所有設定，清空後無法復原）")) {
+        return;
+      }
+      localStorage.removeItem(STORAGE_KEY);
+      data = structuredClone(DEFAULT_DATA);
+      saveData();
+      renderCalendar();
+      renderShop();
+      closeModal("settings-modal");
     };
 
     renderCalendar();
