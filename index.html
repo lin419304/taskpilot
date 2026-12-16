@@ -629,17 +629,11 @@
       <label>Groq 模型名稱（需支援圖片辨識請填多模態模型 ID）</label>
       <input type="text" id="cfg-groq-model" placeholder="填入 Groq 控制台支援的模型 ID" />
 
-      <label>目前模式</label>
-      <select id="cfg-mode">
-        <option value="semester">學期模式</option>
-        <option value="vacation">假期模式</option>
-      </select>
-
       <label>作息／課表備註</label>
       <textarea id="cfg-routine" rows="2"></textarea>
 
       <hr style="border:none;border-top:1.5px solid var(--line);margin:14px 0;" />
-      <label>新增課表（僅學期模式會在「下課前 1 小時」提醒吃飯）</label>
+      <label>新增課表（選「不提醒吃飯」就不會通知買飯）</label>
       <div class="row-2">
         <select id="cls-dow">
           <option value="1">週一</option>
@@ -666,7 +660,7 @@
       <select id="cls-meal-type">
         <option value="午餐">提醒買午餐</option>
         <option value="晚餐">提醒買晚餐</option>
-        <option value="none">不提醒吃飯</option>
+        <option value="none" selected>不提醒吃飯</option>
       </select>
       <button class="btn-sub" id="add-class-btn">＋ 加入課表</button>
       <div id="class-list-box" style="margin-top:8px;"></div>
@@ -696,7 +690,6 @@
       groqModel: "",
       viewYear: new Date().getFullYear(),
       viewMonth: new Date().getMonth(),
-      mode: "semester",
       routineNote: "",
       timetable: [],
       lunchShops: ["菊肉圓", "汶傳統米食", "製飯糰", "蚵嗲", "奶酥森林", "全家", "711"],
@@ -708,17 +701,10 @@
       veggiePrompted: {}
     };
 
-    function normalizeMode(m) {
-      return m === "semester" ? "semester" : "vacation";
-    }
-
     function loadData() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return structuredClone(DEFAULT_DATA);
-        const merged = { ...DEFAULT_DATA, ...JSON.parse(raw) };
-        merged.mode = normalizeMode(merged.mode);
-        return merged;
+        return raw ? { ...DEFAULT_DATA, ...JSON.parse(raw) } : structuredClone(DEFAULT_DATA);
       } catch {
         return structuredClone(DEFAULT_DATA);
       }
@@ -1036,7 +1022,6 @@
     };
 
     function checkVeggieReminder(todayStr, dow, mins) {
-      if (data.mode !== "semester") return false;
       if (!hasAfternoonFreeOver3Hours(dow)) return false;
 
       const unboughtVeggies = data.shopItems.filter(i => i.category === "食材" && !i.bought);
@@ -1112,7 +1097,7 @@
       const dow = now.getDay();
       const mins = now.getHours() * 60 + now.getMinutes();
 
-      // 1. 行程倒數提醒（學期模式與假期模式皆適用）
+      // 1. 行程倒數提醒
       const dueEvents = data.events.filter(ev => {
         if (ev.completed) return false;
         const diff = daysDiff(ev.date);
@@ -1140,10 +1125,7 @@
         return;
       }
 
-      // 假期模式僅根據行程提醒，不觸發下課買飯與買菜提醒
-      if (data.mode !== "semester") return;
-
-      // 2. 學期模式：下課前 1 小時買午／晚餐提醒
+      // 2. 課表下課前 1 小時買午／晚餐提醒（僅針對有設定提醒且非「不提醒吃飯」的課程）
       if (data.timetable.length > 0) {
         const todayClasses = data.timetable.filter(c => Number(c.dow) === dow && c.mealType !== "none");
         for (const cls of todayClasses) {
@@ -1160,7 +1142,7 @@
         }
       }
 
-      // 3. 學期模式：買菜提醒（僅平日）
+      // 3. 買菜提醒（僅平日）
       if (dow === 0 || dow === 6) return;
       checkVeggieReminder(todayStr, dow, mins);
     }
@@ -1362,7 +1344,7 @@
       data.timetable.forEach(cls => {
         const row = document.createElement("div");
         row.className = "evt-row";
-        const mealLabel = cls.mealType === "none" ? "不提醒" : `下課前1小時提醒${cls.mealType}`;
+        const mealLabel = cls.mealType === "none" ? "不提醒買飯" : `下課前1小時提醒${cls.mealType}`;
         row.innerHTML = `<span><strong>${DOW_NAMES[cls.dow]}</strong> ${cls.start}~${cls.end} ${cls.name}（${mealLabel}）</span>`;
         const delBtn = document.createElement("button");
         delBtn.className = "btn-del-sm";
@@ -1397,7 +1379,6 @@
     document.getElementById("open-settings-btn").onclick = () => {
       document.getElementById("cfg-api-key").value = data.apiKey || "";
       document.getElementById("cfg-groq-model").value = data.groqModel || "";
-      document.getElementById("cfg-mode").value = normalizeMode(data.mode);
       document.getElementById("cfg-routine").value = data.routineNote || "";
       document.getElementById("cfg-lunch-shops").value = data.lunchShops.join(", ");
       document.getElementById("cfg-dinner-shops").value = data.dinnerShops.join(", ");
@@ -1408,7 +1389,6 @@
     document.getElementById("cfg-save-btn").onclick = () => {
       data.apiKey = document.getElementById("cfg-api-key").value.trim();
       data.groqModel = document.getElementById("cfg-groq-model").value.trim();
-      data.mode = normalizeMode(document.getElementById("cfg-mode").value);
       data.routineNote = document.getElementById("cfg-routine").value;
       data.lunchShops = document.getElementById("cfg-lunch-shops").value
         .split(/[,，]/).map(s => s.trim()).filter(Boolean);
@@ -1434,7 +1414,6 @@
       if (!file) return;
       const imported = JSON.parse(await file.text());
       data = { ...DEFAULT_DATA, ...imported };
-      data.mode = normalizeMode(data.mode);
       saveData();
       renderCalendar();
       renderShop();
