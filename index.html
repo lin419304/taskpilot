@@ -40,7 +40,8 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 12px 16px;
+      gap: 8px;
+      padding: 12px 14px;
       background: var(--surface);
       border-bottom: 2px solid var(--line);
       position: sticky;
@@ -52,6 +53,7 @@
       font-size: 18px;
       font-weight: 700;
       letter-spacing: 0.5px;
+      white-space: nowrap;
     }
 
     .page-indicator {
@@ -60,6 +62,23 @@
       align-items: center;
       font-size: 13px;
       color: var(--muted);
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .page-arrow-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 10px;
+      border: 1.5px solid var(--line);
+      background: var(--surface-2);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .dot {
@@ -84,6 +103,7 @@
       font-size: 14px;
       font-weight: 700;
       cursor: pointer;
+      white-space: nowrap;
     }
 
     .viewport {
@@ -411,9 +431,11 @@
   <header class="topbar">
     <div class="brand">TaskPilot</div>
     <div class="page-indicator">
+      <button type="button" class="page-arrow-btn" id="page-prev-btn" title="上一頁（月曆）">◀</button>
       <span class="dot active" id="dot-0"></span>
       <span id="page-text">月曆（左右滑動切清單）</span>
       <span class="dot" id="dot-1"></span>
+      <button type="button" class="page-arrow-btn" id="page-next-btn" title="下一頁（購買清單）">▶</button>
     </div>
     <button class="icon-btn" id="open-settings-btn" title="設定">⚙ 設定</button>
   </header>
@@ -676,6 +698,34 @@
       return Math.round((target - today) / 86400000);
     }
 
+    /* 判定當天 12:00 (720 分鐘) 之後是否有超過 3 小時 (180 分鐘) 的空閒時間 */
+    function hasAfternoonFreeOver3Hours(dow) {
+      const NOON = 12 * 60;
+      const END_OF_DAY = 24 * 60;
+      const afternoonClasses = data.timetable
+        .filter(c => Number(c.dow) === dow)
+        .map(c => ({ s: timeToMins(c.start), e: timeToMins(c.end) }))
+        .filter(iv => iv.s !== null && iv.e !== null && iv.e > NOON)
+        .sort((a, b) => a.s - b.s);
+
+      if (afternoonClasses.length === 0) {
+        return (END_OF_DAY - NOON) > 180;
+      }
+
+      let cursor = NOON;
+      let maxFree = 0;
+      for (const iv of afternoonClasses) {
+        if (iv.s > cursor) {
+          maxFree = Math.max(maxFree, iv.s - cursor);
+        }
+        cursor = Math.max(cursor, iv.e);
+      }
+      if (END_OF_DAY > cursor) {
+        maxFree = Math.max(maxFree, END_OF_DAY - cursor);
+      }
+      return maxFree > 180;
+    }
+
     function setPage(idx) {
       currentPage = Math.max(0, Math.min(1, idx));
       document.getElementById("pages").style.transform = `translateX(-${currentPage * 100}vw)`;
@@ -683,6 +733,9 @@
       document.getElementById("dot-1").classList.toggle("active", currentPage === 1);
       document.getElementById("page-text").textContent = currentPage === 0 ? "月曆" : "購買清單";
     }
+
+    document.getElementById("page-prev-btn").onclick = () => setPage(currentPage - 1);
+    document.getElementById("page-next-btn").onclick = () => setPage(currentPage + 1);
 
     let touchStartX = 0;
     let touchStartY = 0;
@@ -896,6 +949,8 @@
 
     function checkVeggieReminder(todayStr, dow, mins) {
       if (data.mode !== "semester") return false;
+      if (!hasAfternoonFreeOver3Hours(dow)) return false;
+
       const unboughtVeggies = data.shopItems.filter(i => i.category === "食材" && !i.bought);
 
       if (dow === 4 && mins >= 6 * 60 && mins < 12 * 60) {
