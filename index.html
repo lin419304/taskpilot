@@ -1127,7 +1127,9 @@
         throw new Error("請先在右上角「⚙ 設定」填寫 Groq 模型名稱");
       }
 
-      const combinedText = text ? `${prompt}\n\n使用者補充內容：\n${text}` : prompt;
+      const combinedText = text
+        ? `${prompt}\n\n使用者手動輸入的文字（必須優先保留並納入行程標題或品項名稱）：\n${text}`
+        : prompt;
       let userContent;
 
       if (file) {
@@ -1189,11 +1191,12 @@
 
       status.textContent = "整理中...";
       const todayStr = fmtDate(new Date());
-      const prompt = `今天是 ${todayStr}。請從輸入的文字或圖片中擷取行程事件與購買物品，只回傳合法 JSON（不要加 markdown 圍欄）：
+      const prompt = `今天是 ${todayStr}。請從輸入的文字與圖片中擷取行程事件與購買物品，只回傳合法 JSON（不要加 markdown 圍欄）：
 {
   "events": [{"title": "事件名稱", "date": "YYYY-MM-DD", "time": "HH:MM", "color": "red|yellow|green"}],
   "shopItems": [{"name": "物品名稱", "category": "食材|日用品|午餐晚餐"}]
-}`;
+}
+重要規則：若使用者有手動輸入文字，該文字通常是使用者指定的名稱或備註，務必將使用者輸入的文字作為 event 的 title（或與圖片資訊結合寫入 title），不可忽略使用者輸入的文字。`;
 
       try {
         const rawText = await callGroqChat(data.apiKey, data.groqModel, prompt, text, file);
@@ -1203,16 +1206,26 @@
         let addedShop = 0;
 
         (parsed.events || []).forEach(ev => {
-          if (ev.title && ev.date) {
-            data.events.push({
-              id: "e_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
-              title: ev.title,
-              date: ev.date,
-              time: ev.time || "",
-              color: ["red", "yellow", "green"].includes(ev.color) ? ev.color : "yellow",
-              completed: false
-            });
-            addedEvents++;
+          if (ev.date) {
+            let finalTitle = String(ev.title || "").trim();
+            if (text) {
+              if (!finalTitle) {
+                finalTitle = text;
+              } else if (!finalTitle.includes(text)) {
+                finalTitle = `${text}（${finalTitle}）`;
+              }
+            }
+            if (finalTitle) {
+              data.events.push({
+                id: "e_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+                title: finalTitle,
+                date: ev.date,
+                time: ev.time || "",
+                color: ["red", "yellow", "green"].includes(ev.color) ? ev.color : "yellow",
+                completed: false
+              });
+              addedEvents++;
+            }
           }
         });
 
