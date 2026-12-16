@@ -581,8 +581,11 @@
         <button class="close-x" data-close="settings-modal">✕</button>
       </div>
 
-      <label>Gemini API Key</label>
-      <input type="password" id="cfg-api-key" placeholder="輸入 Gemini API Key" />
+      <label>Groq API Key</label>
+      <input type="password" id="cfg-api-key" placeholder="輸入 Groq API Key (gsk_...)" />
+
+      <label>Groq 模型名稱（需支援圖片辨識請填多模態模型 ID）</label>
+      <input type="text" id="cfg-groq-model" placeholder="填入 Groq 控制台支援的模型 ID" />
 
       <label>目前模式</label>
       <select id="cfg-mode">
@@ -651,6 +654,7 @@
 
     const DEFAULT_DATA = {
       apiKey: "",
+      groqModel: "",
       viewYear: new Date().getFullYear(),
       viewMonth: new Date().getMonth(),
       mode: "semester",
@@ -1114,63 +1118,53 @@
       closeModal("input-modal");
     };
 
-    function toBase64(file) {
+    function toDataUrl(file) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
-        reader.onload = () => resolve(reader.result.split(",")[1]);
+        reader.onload = () => resolve(reader.result);
         reader.onerror = reject;
         reader.readAsDataURL(file);
       });
     }
 
-    function extractResponseText(json) {
-      if (Array.isArray(json?.outputs)) {
-        for (const out of json.outputs) {
-          if (typeof out?.text === "string" && out.text.trim()) return out.text;
-          if (Array.isArray(out?.content)) {
-            const found = out.content.map(c => c?.text || "").join("").trim();
-            if (found) return found;
-          }
-        }
+    async function callGroqChat(apiKey, model, prompt, text, file) {
+      if (!model) {
+        throw new Error("請先在右上角「⚙ 設定」填寫 Groq 模型名稱");
       }
-      const candText = json?.candidates?.[0]?.content?.parts?.map(p => p?.text || "").join("").trim();
-      return candText || "";
-    }
 
-    async function callInteractions(apiKey, prompt, text, file) {
-      const inputParts = [{ type: "text", text: prompt }];
-      if (text) {
-        inputParts.push({ type: "text", text });
-      }
+      const combinedText = text ? `${prompt}\n\n使用者補充內容：\n${text}` : prompt;
+      let userContent;
+
       if (file) {
-        const b64 = await toBase64(file);
-        inputParts.push({
-          type: "image",
-          mime_type: file.type,
-          data: b64
-        });
+        const dataUrl = await toDataUrl(file);
+        userContent = [
+          { type: "text", text: combinedText },
+          { type: "image_url", image_url: { url: dataUrl } }
+        ];
+      } else {
+        userContent = combinedText;
       }
 
-      const res = await fetch(
-        "https://generativelanguage.googleapis.com/v1beta/interactions",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": apiKey
-          },
-          body: JSON.stringify({
-            model: "gemini-4-hydrogen",
-            input: inputParts
-          })
-        }
-      );
+      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${apiKey}`
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.1,
+          messages: [
+            { role: "user", content: userContent }
+          ]
+        })
+      });
 
       const json = await res.json();
       if (!res.ok) {
         throw new Error(json?.error?.message || `HTTP ${res.status}`);
       }
-      return extractResponseText(json);
+      return json?.choices?.[0]?.message?.content || "";
     }
 
     function parseJsonLoose(rawText) {
@@ -1190,7 +1184,7 @@
       const status = document.getElementById("ai-status");
 
       if (!data.apiKey) {
-        status.textContent = "請先到右上角「⚙ 設定」輸入 Gemini API Key";
+        status.textContent = "請先到右上角「⚙ 設定」輸入 Groq API Key";
         return;
       }
       if (!text && !file) {
@@ -1207,7 +1201,7 @@
 }`;
 
       try {
-        const rawText = await callInteractions(data.apiKey, prompt, text, file);
+        const rawText = await callGroqChat(data.apiKey, data.groqModel, prompt, text, file);
         const parsed = parseJsonLoose(rawText);
 
         let addedEvents = 0;
@@ -1260,11 +1254,16 @@
 
     document.getElementById("timetable-ai-btn").onclick = async () => {
       const apiKey = document.getElementById("cfg-api-key").value.trim() || data.apiKey;
+      const model = document.getElementById("cfg-groq-model").value.trim() || data.groqModel;
       const file = document.getElementById("timetable-img-input").files[0];
       const status = document.getElementById("timetable-ai-status");
 
       if (!apiKey) {
-        status.textContent = "請先在上方輸入 Gemini API Key";
+        status.textContent = "請先在上方輸入 Groq API Key";
+        return;
+      }
+      if (!model) {
+        status.textContent = "請先在上方輸入 Groq 模型名稱";
         return;
       }
       if (!file) {
@@ -1282,7 +1281,7 @@
 規則：dow 為星期幾數字（0=週日, 1=週一, 2=週二, 3=週三, 4=週四, 5=週五, 6=週六）；start 與 end 為 24 小時制 HH:MM；若下課時間接近中午（11:30~13:30）可設為 "午餐"，若接近傍晚或晚上（17:00~20:00）可設為 "晚餐"，其餘設為 "none"。`;
 
       try {
-        const rawText = await callInteractions(apiKey, prompt, "", file);
+        const rawText = await callGroqChat(apiKey, model, prompt, "", file);
         const parsed = parseJsonLoose(rawText);
         const list = Array.isArray(parsed?.timetable) ? parsed.timetable : (Array.isArray(parsed) ? parsed : []);
 
@@ -1312,6 +1311,7 @@
         }
 
         data.apiKey = apiKey;
+        data.groqModel = model;
         saveData();
         renderTimetableInSettings();
         document.getElementById("timetable-img-input").value = "";
@@ -1365,6 +1365,7 @@
 
     document.getElementById("open-settings-btn").onclick = () => {
       document.getElementById("cfg-api-key").value = data.apiKey || "";
+      document.getElementById("cfg-groq-model").value = data.groqModel || "";
       document.getElementById("cfg-mode").value = data.mode || "semester";
       document.getElementById("cfg-routine").value = data.routineNote || "";
       document.getElementById("cfg-lunch-shops").value = data.lunchShops.join(", ");
@@ -1376,6 +1377,7 @@
 
     document.getElementById("cfg-save-btn").onclick = () => {
       data.apiKey = document.getElementById("cfg-api-key").value.trim();
+      data.groqModel = document.getElementById("cfg-groq-model").value.trim();
       data.mode = document.getElementById("cfg-mode").value;
       data.routineNote = document.getElementById("cfg-routine").value;
       data.lunchShops = document.getElementById("cfg-lunch-shops").value
