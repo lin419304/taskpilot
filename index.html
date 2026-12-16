@@ -424,6 +424,7 @@
       color: var(--accent-dark);
       margin-top: 8px;
       min-height: 18px;
+      word-break: break-word;
     }
   </style>
 </head>
@@ -698,7 +699,6 @@
       return Math.round((target - today) / 86400000);
     }
 
-    /* 判定當天 12:00 (720 分鐘) 之後是否有超過 3 小時 (180 分鐘) 的空閒時間 */
     function hasAfternoonFreeOver3Hours(dow) {
       const NOON = 12 * 60;
       const END_OF_DAY = 24 * 60;
@@ -1118,6 +1118,20 @@
       });
     }
 
+    function extractResponseText(json) {
+      if (Array.isArray(json?.outputs)) {
+        for (const out of json.outputs) {
+          if (typeof out?.text === "string" && out.text.trim()) return out.text;
+          if (Array.isArray(out?.content)) {
+            const found = out.content.map(c => c?.text || "").join("").trim();
+            if (found) return found;
+          }
+        }
+      }
+      const candText = json?.candidates?.[0]?.content?.parts?.map(p => p?.text || "").join("").trim();
+      return candText || "";
+    }
+
     document.getElementById("ai-submit-btn").onclick = async () => {
       const text = document.getElementById("ai-text-input").value.trim();
       const file = document.getElementById("ai-img-input").files[0];
@@ -1134,32 +1148,57 @@
 
       status.textContent = "整理中...";
       const todayStr = fmtDate(new Date());
-      const prompt = `今天是 ${todayStr}。請解析輸入內容，只回傳合法 JSON：
+      const prompt = `今天是 ${todayStr}。請從輸入的文字或圖片中擷取行程事件與購買物品，只回傳合法 JSON（不要加 markdown 圍欄）：
 {
-  "events": [{"title": "...", "date": "YYYY-MM-DD", "time": "", "color": "red|yellow|green"}],
-  "shopItems": [{"name": "...", "category": "食材|日用品|午餐晚餐"}]
+  "events": [{"title": "事件名稱", "date": "YYYY-MM-DD", "time": "HH:MM", "color": "red|yellow|green"}],
+  "shopItems": [{"name": "物品名稱", "category": "食材|日用品|午餐晚餐"}]
 }`;
 
-      const parts = [{ text: prompt }, ...(text ? [{ text }] : [])];
+      const inputParts = [{ type: "text", text: prompt }];
+      if (text) {
+        inputParts.push({ type: "text", text });
+      }
       if (file) {
         const b64 = await toBase64(file);
-        parts.push({ inline_data: { mime_type: file.type, data: b64 } });
+        inputParts.push({
+          type: "image",
+          inline_data: { mime_type: file.type, data: b64 }
+        });
       }
 
       try {
         const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(data.apiKey)}`,
+          "https://generativelanguage.googleapis.com/v1beta/interactions",
           {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": data.apiKey
+            },
             body: JSON.stringify({
-              contents: [{ parts }],
-              generationConfig: { responseMimeType: "application/json" }
+              model: "gemini-4-hydrogen",
+              input: inputParts
             })
           }
         );
+
         const json = await res.json();
-        const parsed = JSON.parse(json?.candidates?.[0]?.content?.parts?.[0]?.text || "{}");
+        if (!res.ok) {
+          throw new Error(json?.error?.message || `HTTP ${res.status}`);
+        }
+
+        const rawText = extractResponseText(json);
+        const cleaned = rawText
+          .replace(/^```json\s*/i, "")
+          .replace(/^```\s*/i, "")
+          .replace(/```\s*$/, "")
+          .trim();
+
+        const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+        const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : (cleaned || "{}"));
+
+        let addedEvents = 0;
+        let addedShop = 0;
 
         (parsed.events || []).forEach(ev => {
           if (ev.title && ev.date) {
@@ -1171,6 +1210,7 @@
               color: ["red", "yellow", "green"].includes(ev.color) ? ev.color : "yellow",
               completed: false
             });
+            addedEvents++;
           }
         });
 
@@ -1182,15 +1222,23 @@
               category: ["食材", "日用品", "午餐晚餐"].includes(it.category) ? it.category : "日用品",
               bought: false
             });
+            addedShop++;
           }
         });
+
+        if (addedEvents === 0 && addedShop === 0) {
+          status.textContent = rawText
+            ? `AI 回傳內容未含可加入項目：${rawText.slice(0, 120)}`
+            : "AI 未辨識到明確日期或購買項目，請補充文字說明再試一次。";
+          return;
+        }
 
         saveData();
         renderCalendar();
         renderShop();
         document.getElementById("ai-text-input").value = "";
         document.getElementById("ai-img-input").value = "";
-        status.textContent = "已加入！";
+        status.textContent = `已新增 ${addedEvents} 筆行程、${addedShop} 筆購買項目！`;
         checkAllReminders();
       } catch (err) {
         status.textContent = "處理失敗：" + err.message;
