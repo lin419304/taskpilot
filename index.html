@@ -598,12 +598,7 @@
       <textarea id="cfg-routine" rows="2"></textarea>
 
       <hr style="border:none;border-top:1.5px solid var(--line);margin:14px 0;" />
-      <label>直接上傳課表截圖（AI 自動辨識加入課表）</label>
-      <input type="file" id="timetable-img-input" accept="image/*" />
-      <button class="btn-sub" id="timetable-ai-btn">辨識並加入課表</button>
-      <div class="status-msg" id="timetable-ai-status"></div>
-
-      <label>或手動新增課表（系統會在「下課前 1 小時」提醒吃飯）</label>
+      <label>新增課表（系統會在「下課前 1 小時」提醒吃飯）</label>
       <div class="row-2">
         <select id="cls-dow">
           <option value="1">週一</option>
@@ -1252,75 +1247,6 @@
       }
     };
 
-    document.getElementById("timetable-ai-btn").onclick = async () => {
-      const apiKey = document.getElementById("cfg-api-key").value.trim() || data.apiKey;
-      const model = document.getElementById("cfg-groq-model").value.trim() || data.groqModel;
-      const file = document.getElementById("timetable-img-input").files[0];
-      const status = document.getElementById("timetable-ai-status");
-
-      if (!apiKey) {
-        status.textContent = "請先在上方輸入 Groq API Key";
-        return;
-      }
-      if (!model) {
-        status.textContent = "請先在上方輸入 Groq 模型名稱";
-        return;
-      }
-      if (!file) {
-        status.textContent = "請先選擇課表截圖或照片";
-        return;
-      }
-
-      status.textContent = "正在辨識課表...";
-      const prompt = `請辨識這張課表圖片中的所有課程，只回傳合法 JSON（不要加 markdown 圍欄）：
-{
-  "timetable": [
-    {"dow": 1, "name": "課程名稱", "start": "HH:MM", "end": "HH:MM", "mealType": "午餐|晚餐|none"}
-  ]
-}
-規則：dow 為星期幾數字（0=週日, 1=週一, 2=週二, 3=週三, 4=週四, 5=週五, 6=週六）；start 與 end 為 24 小時制 HH:MM；若下課時間接近中午（11:30~13:30）可設為 "午餐"，若接近傍晚或晚上（17:00~20:00）可設為 "晚餐"，其餘設為 "none"。`;
-
-      try {
-        const rawText = await callGroqChat(apiKey, model, prompt, "", file);
-        const parsed = parseJsonLoose(rawText);
-        const list = Array.isArray(parsed?.timetable) ? parsed.timetable : (Array.isArray(parsed) ? parsed : []);
-
-        let addedCount = 0;
-        list.forEach(c => {
-          const dow = Number(c.dow);
-          const name = String(c.name || "").trim();
-          const start = String(c.start || "").trim();
-          const end = String(c.end || "").trim();
-          const mealType = ["午餐", "晚餐", "none"].includes(c.mealType) ? c.mealType : "none";
-          if (!Number.isNaN(dow) && dow >= 0 && dow <= 6 && name && start && end) {
-            data.timetable.push({
-              id: "cls_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
-              dow,
-              name,
-              start,
-              end,
-              mealType
-            });
-            addedCount++;
-          }
-        });
-
-        if (addedCount === 0) {
-          status.textContent = "未能從截圖中辨識出完整課程，請換一張較清晰的課表截圖再試。";
-          return;
-        }
-
-        data.apiKey = apiKey;
-        data.groqModel = model;
-        saveData();
-        renderTimetableInSettings();
-        document.getElementById("timetable-img-input").value = "";
-        status.textContent = `已自動加入 ${addedCount} 堂課！`;
-      } catch (err) {
-        status.textContent = "課表辨識失敗：" + err.message;
-      }
-    };
-
     function renderTimetableInSettings() {
       const box = document.getElementById("class-list-box");
       if (!data.timetable.length) {
@@ -1370,7 +1296,6 @@
       document.getElementById("cfg-routine").value = data.routineNote || "";
       document.getElementById("cfg-lunch-shops").value = data.lunchShops.join(", ");
       document.getElementById("cfg-dinner-shops").value = data.dinnerShops.join(", ");
-      document.getElementById("timetable-ai-status").textContent = "";
       renderTimetableInSettings();
       openModal("settings-modal");
     };
